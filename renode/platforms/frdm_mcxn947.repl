@@ -1,0 +1,32 @@
+// =============================================================================
+// Tarjeta FRDM-MCXN947: el MCU más lo que hay soldado en la placa y usa el
+// firmware (ver board/board.h).
+// =============================================================================
+using "./mcxn947.repl"
+
+// ---------------------------------------------- LED RGB (activo en bajo)
+led_red: Miscellaneous.LED @ gpio0 10
+    invert: true
+
+led_green: Miscellaneous.LED @ gpio0 27
+    invert: true
+
+led_blue: Miscellaneous.LED @ gpio1 2
+    invert: true
+
+gpio0:
+    10 -> led_red@0
+    27 -> led_green@0
+
+gpio1:
+    2 -> led_blue@0
+
+// ------------------------------- Botones (activos en bajo, con pull-up)
+// SW2 = P0_23 (WAKEUP), SW3 = P0_6 (ISP)
+sw2: Miscellaneous.Button @ gpio0 23
+    invert: true
+    -> gpio0@23
+
+sw3: Miscellaneous.Button @ gpio0 6
+    invert: true
+    -> gpio0@6

@@ -1,0 +1,15 @@
+# Resultados y paquetes
+build/
+dist/
+
+# Herramientas de release
+node_modules/
+
+# Python
+__pycache__/
+
+# Archivos temporales
+*.swp
+*~
+.DS_Store
+Thumbs.db

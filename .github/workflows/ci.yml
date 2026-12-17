@@ -1,0 +1,180 @@
+name: CI
+
+on:
+  push:
+    branches: [main, developer]
+  pull_request:
+    branches: [main, developer]
+  workflow_dispatch:
+
+# En PRs cancela ejecuciones anteriores si llega un push nuevo.
+# En main/developer nunca cancela (podría interrumpir un release): se encolan.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # Firmware con el que se prueban los modelos. Fijo, para que un fallo aquí
+  # siempre venga de un cambio en el simulador.
+  FIRMWARE_REPO: jesf9203/frdm_mcxn947_baremetal
+  FIRMWARE_REF: v1.1.0-dev.1
+  ARM_GCC_RELEASE: "14.2.Rel1"   # misma versión que instala MCUXpresso for VS Code
+  # Al cambiar la versión de Renode, actualiza también el SHA-256 del linux-portable.tar.gz.
+  RENODE_VERSION: "1.17.1"
+  RENODE_SHA256: "ac94177678f0ad8f76f0a95bb1b8ad666b448d9a71545b1a06c80b3a847f8d9c"
+
+jobs:
+  renode-tests:
+    name: Renode tests (SIL)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Checkout firmware de referencia
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.FIRMWARE_REPO }}
+          ref: ${{ env.FIRMWARE_REF }}
+          path: build/firmware
+
+      - name: Install Ninja
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build
+
+      - name: Install Arm GNU Toolchain
+        uses: carlosperate/arm-none-eabi-gcc-action@v1
+        with:
+          release: ${{ env.ARM_GCC_RELEASE }}
+
+      - name: Build firmware de referencia
+        working-directory: build/firmware
+        run: |
+          cmake --preset debug
+          cmake --build --preset debug
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"   # las dependencias fijadas por Renode no soportan 3.14
+
+      - name: Cache Renode
+        id: cache-renode
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/renode
+          key: renode-${{ runner.os }}-${{ env.RENODE_SHA256 }}
+
+      - name: Download Renode
+        if: steps.cache-renode.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/renode.tar.gz" \
+            "https://github.com/renode/renode/releases/download/v${RENODE_VERSION}/renode-${RENODE_VERSION}.linux-portable.tar.gz"
+          echo "${RENODE_SHA256}  $RUNNER_TEMP/renode.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/renode"
+          tar -xzf "$RUNNER_TEMP/renode.tar.gz" -C "$RUNNER_TEMP/renode" --strip-components=1
+
+      - name: Install test dependencies
+        run: python -m pip install -q -r "$RUNNER_TEMP/renode/tests/requirements.txt"
+
+      - name: Run Renode tests
+        env:
+          SIM_ELF_DIR: ${{ github.workspace }}/build/firmware/build/debug
+        # En Linux, renode-test ignora -r y deja los resultados en el directorio actual.
+        run: |
+          mkdir -p build/renode-results
+          cd build/renode-results
+          "$RUNNER_TEMP/renode/renode-test" "$GITHUB_WORKSPACE"/tests/*.robot
+
+      - name: Test summary
+        if: always()
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import pathlib
+          import xml.etree.ElementTree as ET
+          print("## Renode tests (SIL)\n")
+          print("| Suite | Caso | Resultado |\n|---|---|---|")
+          found = False
+          out = pathlib.Path("build/renode-results/robot_output.xml")
+          if out.exists():
+              for suite in ET.parse(out).getroot().iter("suite"):
+                  for test in suite.findall("test"):
+                      found = True
+                      status = test.find("status").get("status")
+                      icon = {"PASS": "✅", "FAIL": "❌"}.get(status, "⚪")
+                      print(f"| {suite.get('name')} | {test.get('name')} | {icon} {status} |")
+          if not found:
+              print("| (sin resultados) | | ⚪ |")
+          EOF
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: renode-test-results
+          path: build/renode-results
+          if-no-files-found: warn
+
+  release:
+    name: Release (semantic-release)
+    needs: [renode-tests]
+    # Solo tras un push (merge) a main o developer, nunca en PRs.
+    if: github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'developer')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write       # crear tags y GitHub Releases
+      issues: write         # comentar en issues resueltos por el release
+      pull-requests: write  # comentar en los PRs incluidos en el release
+    steps:
+      - name: Checkout (historial completo para calcular la versión)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+
+      - name: Install semantic-release
+        run: npm ci --no-audit --no-fund
+
+      - name: Run semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx semantic-release
+
+      # Tras un release estable, main tiene un merge commit (y el tag) que developer no
+      # tiene. Hay que llevarlo a developer con un PR main -> developer (merge commit)
+      # para que las próximas pre-releases partan de la última versión estable.
+      # El PR lo abre una persona (no el bot) para que corran los checks del PR.
+      - name: Back-merge reminder (main -> developer)
+        if: github.ref_name == 'main'
+        run: |
+          if ! git fetch origin developer 2>/dev/null; then
+            echo "La rama developer no existe todavía; no hay nada que sincronizar."
+            exit 0
+          fi
+          if [ -z "$(git rev-list origin/developer..HEAD)" ]; then
+            echo "developer ya contiene main; no hace falta sincronizar."
+            exit 0
+          fi
+          TAG="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo 'el último release')"
+          URL="${{ github.server_url }}/${{ github.repository }}/compare/developer...main?expand=1&title=chore%3A+sincroniza+main+en+developer"
+          echo "::notice title=Sincroniza main en developer::Abre un PR main -> developer y mérgealo con 'Create a merge commit': $URL"
+          {
+            echo "## Siguiente paso: sincronizar main en developer"
+            echo
+            echo "Se publicó **$TAG** en \`main\`. Para que las próximas pre-releases (\`-dev.N\`) partan de esta versión:"
+            echo
+            echo "1. [Abrir PR main → developer]($URL)"
+            echo "2. Mergearlo con **Create a merge commit** (no squash)."
+            echo
+            echo '```sh'
+            echo 'gh pr create --base developer --head main --title "chore: sincroniza main en developer"'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

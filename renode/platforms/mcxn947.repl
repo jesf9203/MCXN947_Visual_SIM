@@ -1,0 +1,259 @@
+// =============================================================================
+// NXP MCXN947, core 0 (Cortex-M33) para Renode.
+//
+// Modelado: núcleo + NVIC/SysTick, flash, SRAM, GPIO0-5, PORT0-5, LP_FLEXCOMM0-9
+// (LPUART + LPI2C), ADC0-1 (LPADC), TSI0, y stubs de SYSCON/SCG para que el
+// código de relojes y reset del SDK funcione sin cambios.
+//
+// Direcciones del alias no seguro (0x4xxx_xxxx), que es lo que usa el firmware
+// compilado sin -mcmse. Los periféricos no listados aquí leen 0 e ignoran las
+// escrituras (Renode avisa en el log); el .resc les pone nombre con sysbus Tag.
+//
+// Fuente de direcciones e IRQs: sdk/device/MCXN947_cm33_core0_COMMON.h
+// =============================================================================
+
+// ----------------------------------------------------------------- núcleo
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m33"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    // SysTick con el reloj del núcleo (board.c lo deja a 48 MHz)
+    systickFrequency: 48000000
+    -> cpu@0
+
+// ---------------------------------------------------------------- memoria
+flash: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x200000
+
+sramx: Memory.MappedMemory @ sysbus 0x04000000
+    size: 0x18000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x68000
+
+// ------------------------------------------------------- sistema (stubs)
+// Gate <periférico> <n> <bit> [tiene reset]: reloj en AHBCLKCTRLn[bit] y reset en
+// PRESETCTRLn[bit] (kCLOCK_* de fsl_clock.h, k*_RST_SHIFT_RSTn de fsl_reset.h).
+// Si el firmware toca el periférico sin reloj o en reset, BusFault.
+// Al agregar un periférico al modelo, agrega aquí su línea.
+// GPIO5 y PORT5 no tienen bit en SYSCON.
+syscon: Miscellaneous.MCXN_SYSCON @ sysbus 0x40000000
+    init:
+        Gate sysbus.port0 0 13
+        Gate sysbus.port1 0 14
+        Gate sysbus.port2 0 15
+        Gate sysbus.port3 0 16
+        Gate sysbus.port4 0 17
+        Gate sysbus.gpio0 0 19
+        Gate sysbus.gpio1 0 20
+        Gate sysbus.gpio2 0 21
+        Gate sysbus.gpio3 0 22
+        Gate sysbus.gpio4 0 23
+        Gate sysbus.adc0 1 3
+        Gate sysbus.adc1 1 4
+        Gate sysbus.lpuart0 1 11
+        Gate sysbus.lpi2c0 1 11
+        Gate sysbus.flexcomm0 1 11
+        Gate sysbus.lpuart1 1 12
+        Gate sysbus.lpi2c1 1 12
+        Gate sysbus.flexcomm1 1 12
+        Gate sysbus.lpuart2 1 13
+        Gate sysbus.lpi2c2 1 13
+        Gate sysbus.flexcomm2 1 13
+        Gate sysbus.lpuart3 1 14
+        Gate sysbus.lpi2c3 1 14
+        Gate sysbus.flexcomm3 1 14
+        Gate sysbus.lpuart4 1 15
+        Gate sysbus.lpi2c4 1 15
+        Gate sysbus.flexcomm4 1 15
+        Gate sysbus.lpuart5 1 16
+        Gate sysbus.lpi2c5 1 16
+        Gate sysbus.flexcomm5 1 16
+        Gate sysbus.lpuart6 1 17
+        Gate sysbus.lpi2c6 1 17
+        Gate sysbus.flexcomm6 1 17
+        Gate sysbus.lpuart7 1 18
+        Gate sysbus.lpi2c7 1 18
+        Gate sysbus.flexcomm7 1 18
+        Gate sysbus.lpuart8 1 19
+        Gate sysbus.lpi2c8 1 19
+        Gate sysbus.flexcomm8 1 19
+        Gate sysbus.lpuart9 1 20
+        Gate sysbus.lpi2c9 1 20
+        Gate sysbus.flexcomm9 1 20
+        Gate sysbus.scg 2 26 false
+        Gate sysbus.tsi0 3 22
+
+scg: Miscellaneous.MCXN_SCG @ sysbus 0x40044000
+
+// ------------------------------------------------------------------- GPIO
+// IRQ0 -> GPIOx0_IRQn, IRQ1 -> GPIOx1_IRQn
+gpio0: GPIOPort.MCXN_GPIO @ sysbus 0x40096000
+    IRQ0 -> nvic@17
+    IRQ1 -> nvic@18
+
+gpio1: GPIOPort.MCXN_GPIO @ sysbus 0x40098000
+    IRQ0 -> nvic@19
+    IRQ1 -> nvic@20
+
+gpio2: GPIOPort.MCXN_GPIO @ sysbus 0x4009A000
+    IRQ0 -> nvic@21
+    IRQ1 -> nvic@22
+
+gpio3: GPIOPort.MCXN_GPIO @ sysbus 0x4009C000
+    IRQ0 -> nvic@23
+    IRQ1 -> nvic@24
+
+gpio4: GPIOPort.MCXN_GPIO @ sysbus 0x4009E000
+    IRQ0 -> nvic@25
+    IRQ1 -> nvic@26
+
+gpio5: GPIOPort.MCXN_GPIO @ sysbus 0x40040000
+    IRQ0 -> nvic@27
+    IRQ1 -> nvic@28
+
+// PORT (mux y eléctrica de pines): solo se guarda lo escrito.
+port0: Memory.ArrayMemory @ sysbus 0x40116000
+    size: 0x1000
+
+port1: Memory.ArrayMemory @ sysbus 0x40117000
+    size: 0x1000
+
+port2: Memory.ArrayMemory @ sysbus 0x40118000
+    size: 0x1000
+
+port3: Memory.ArrayMemory @ sysbus 0x40119000
+    size: 0x1000
+
+port4: Memory.ArrayMemory @ sysbus 0x4011A000
+    size: 0x1000
+
+port5: Memory.ArrayMemory @ sysbus 0x40042000
+    size: 0x1000
+
+// ------------------------------------------------------------ LP_FLEXCOMM
+// Cada LP_FLEXCOMMn ocupa 4 KB: LPUART en +0x000, LPI2C en +0x800 y los
+// registros comunes (PSELID) en +0xFF0. LPUART y LPI2C comparten la IRQ.
+
+lpuart0: UART.NXP_LPUART @ sysbus new Bus.BusRangeRegistration { address: 0x40092000; size: 0x800 }
+    fifoSize: 8
+    frequency: 12000000
+    IRQ -> flexcomm0_irq@0
+lpi2c0: I2C.MCXN_LPI2C @ sysbus new Bus.BusRangeRegistration { address: 0x40092800; size: 0x7F0 }
+    IRQ -> flexcomm0_irq@1
+flexcomm0: Miscellaneous.MCXN_FlexcommSelect @ sysbus 0x40092FF0
+flexcomm0_irq: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@35
+
+lpuart1: UART.NXP_LPUART @ sysbus new Bus.BusRangeRegistration { address: 0x40093000; size: 0x800 }
+    fifoSize: 8
+    frequency: 12000000
+    IRQ -> flexcomm1_irq@0
+lpi2c1: I2C.MCXN_LPI2C @ sysbus new Bus.BusRangeRegistration { address: 0x40093800; size: 0x7F0 }
+    IRQ -> flexcomm1_irq@1
+flexcomm1: Miscellaneous.MCXN_FlexcommSelect @ sysbus 0x40093FF0
+flexcomm1_irq: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@36
+
+lpuart2: UART.NXP_LPUART @ sysbus new Bus.BusRangeRegistration { address: 0x40094000; size: 0x800 }
+    fifoSize: 8
+    frequency: 12000000
+    IRQ -> flexcomm2_irq@0
+lpi2c2: I2C.MCXN_LPI2C @ sysbus new Bus.BusRangeRegistration { address: 0x40094800; size: 0x7F0 }
+    IRQ -> flexcomm2_irq@1
+flexcomm2: Miscellaneous.MCXN_FlexcommSelect @ sysbus 0x40094FF0
+flexcomm2_irq: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@37
+
+lpuart3: UART.NXP_LPUART @ sysbus new Bus.BusRangeRegistration { address: 0x40095000; size: 0x800 }
+    fifoSize: 8
+    frequency: 12000000
+    IRQ -> flexcomm3_irq@0
+lpi2c3: I2C.MCXN_LPI2C @ sysbus new Bus.BusRangeRegistration { address: 0x40095800; size: 0x7F0 }
+    IRQ -> flexcomm3_irq@1
+flexcomm3: Miscellaneous.MCXN_FlexcommSelect @ sysbus 0x40095FF0
+flexcomm3_irq: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@38
+
+lpuart4: UART.NXP_LPUART @ sysbus new Bus.BusRangeRegistration { address: 0x400B4000; size: 0x800 }
+    fifoSize: 8
+    frequency: 12000000
+    IRQ -> flexcomm4_irq@0
+lpi2c4: I2C.MCXN_LPI2C @ sysbus new Bus.BusRangeRegistration { address: 0x400B4800; size: 0x7F0 }
+    IRQ -> flexcomm4_irq@1
+flexcomm4: Miscellaneous.MCXN_FlexcommSelect @ sysbus 0x400B4FF0
+flexcomm4_irq: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@39
+
+lpuart5: UART.NXP_LPUART @ sysbus new Bus.BusRangeRegistration { address: 0x400B5000; size: 0x800 }
+    fifoSize: 8
+    frequency: 12000000
+    IRQ -> flexcomm5_irq@0
+lpi2c5: I2C.MCXN_LPI2C @ sysbus new Bus.BusRangeRegistration { address: 0x400B5800; size: 0x7F0 }
+    IRQ -> flexcomm5_irq@1
+flexcomm5: Miscellaneous.MCXN_FlexcommSelect @ sysbus 0x400B5FF0
+flexcomm5_irq: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@40
+
+lpuart6: UART.NXP_LPUART @ sysbus new Bus.BusRangeRegistration { address: 0x400B6000; size: 0x800 }
+    fifoSize: 8
+    frequency: 12000000
+    IRQ -> flexcomm6_irq@0
+lpi2c6: I2C.MCXN_LPI2C @ sysbus new Bus.BusRangeRegistration { address: 0x400B6800; size: 0x7F0 }
+    IRQ -> flexcomm6_irq@1
+flexcomm6: Miscellaneous.MCXN_FlexcommSelect @ sysbus 0x400B6FF0
+flexcomm6_irq: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@41
+
+lpuart7: UART.NXP_LPUART @ sysbus new Bus.BusRangeRegistration { address: 0x400B7000; size: 0x800 }
+    fifoSize: 8
+    frequency: 12000000
+    IRQ -> flexcomm7_irq@0
+lpi2c7: I2C.MCXN_LPI2C @ sysbus new Bus.BusRangeRegistration { address: 0x400B7800; size: 0x7F0 }
+    IRQ -> flexcomm7_irq@1
+flexcomm7: Miscellaneous.MCXN_FlexcommSelect @ sysbus 0x400B7FF0
+flexcomm7_irq: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@42
+
+lpuart8: UART.NXP_LPUART @ sysbus new Bus.BusRangeRegistration { address: 0x400B8000; size: 0x800 }
+    fifoSize: 8
+    frequency: 12000000
+    IRQ -> flexcomm8_irq@0
+lpi2c8: I2C.MCXN_LPI2C @ sysbus new Bus.BusRangeRegistration { address: 0x400B8800; size: 0x7F0 }
+    IRQ -> flexcomm8_irq@1
+flexcomm8: Miscellaneous.MCXN_FlexcommSelect @ sysbus 0x400B8FF0
+flexcomm8_irq: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@43
+
+lpuart9: UART.NXP_LPUART @ sysbus new Bus.BusRangeRegistration { address: 0x400B9000; size: 0x800 }
+    fifoSize: 8
+    frequency: 12000000
+    IRQ -> flexcomm9_irq@0
+lpi2c9: I2C.MCXN_LPI2C @ sysbus new Bus.BusRangeRegistration { address: 0x400B9800; size: 0x7F0 }
+    IRQ -> flexcomm9_irq@1
+flexcomm9: Miscellaneous.MCXN_FlexcommSelect @ sysbus 0x400B9FF0
+flexcomm9_irq: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@44
+
+// -------------------------------------------------------------------- ADC
+adc0: Analog.MCXN_LPADC @ sysbus 0x4010D000
+    IRQ -> nvic@45
+
+adc1: Analog.MCXN_LPADC @ sysbus 0x4010E000
+    IRQ -> nvic@46
+
+// -------------------------------------------------------------------- TSI
+tsi0: Sensors.MCXN_TSI @ sysbus 0x40050000
+    EndOfScanIRQ -> nvic@101
+    OutOfRangeIRQ -> nvic@102

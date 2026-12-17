@@ -1,0 +1,42 @@
+:name: FRDM-MCXN947
+:description: Simula la FRDM-MCXN947 con el ELF indicado en $bin.
+
+# Uso:
+#   renode -e '$bin=@ruta/al/firmware.elf; include @renode/frdm_mcxn947.resc; start'
+#
+# Variables que se fijan ANTES de incluir este script:
+#   $bin    ELF a cargar                   (obligatoria)
+#   $name   nombre de la máquina           (por defecto frdm_mcxn947)
+
+$name?="frdm_mcxn947"
+
+# Modelos propios de la MCXN947 (se compilan al vuelo).
+include $ORIGIN/peripherals/MCXN_System.cs
+include $ORIGIN/peripherals/MCXN_GPIO.cs
+include $ORIGIN/peripherals/MCXN_LPADC.cs
+include $ORIGIN/peripherals/MCXN_TSI.cs
+include $ORIGIN/peripherals/MCXN_LPI2C.cs
+include $ORIGIN/peripherals/I2CRegisterDevice.cs
+
+using sysbus
+mach create $name
+machine LoadPlatformDescription $ORIGIN/platforms/frdm_mcxn947.repl
+
+# Bloques que el SDK toca al arrancar y que no hace falta modelar: solo se les
+# pone nombre para que el log diga qué son (leen 0, ignoran escrituras).
+sysbus Tag <0x40026000 0x1000> "ITRC0"
+sysbus Tag <0x40024000 0x1000> "GDET0"
+sysbus Tag <0x40025000 0x1000> "GDET1"
+sysbus Tag <0x40043000 0x1000> "FMU0"
+sysbus Tag <0x40045000 0x1000> "SPC0"
+sysbus Tag <0x40048000 0x1000> "CMC0"
+sysbus Tag <0x40059000 0x1000> "VBAT0"
+sysbus Tag <0x40111000 0x1000> "VREF0"
+
+showAnalyzer lpuart4
+
+macro reset
+"""
+    sysbus LoadELF $bin
+"""
+runMacro $reset

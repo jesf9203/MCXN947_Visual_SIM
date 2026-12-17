@@ -1,0 +1,14 @@
+:name: FRDM-MCXN947 (depuración con GDB)
+:description: Igual que frdm_mcxn947.resc, con servidor GDB en el puerto 3333.
+
+# Para depurar desde VS Code o con arm-none-eabi-gdb. La
+# simulación queda detenida en el reset hasta que GDB se conecta.
+# Acepta las mismas variables que frdm_mcxn947.resc ($bin es obligatoria).
+
+include $ORIGIN/frdm_mcxn947.resc
+
+# Los registros de la LPUART sin modelar llenan el log en cada lectura de la
+# consola; aquí solo interesan los errores.
+logLevel 3 sysbus.lpuart4
+
+machine StartGdbServer 3333

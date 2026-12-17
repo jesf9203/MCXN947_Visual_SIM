@@ -1,0 +1,120 @@
+{
+  "branches": [
+    "main",
+    {
+      "name": "developer",
+      "prerelease": "dev"
+    }
+  ],
+  "tagFormat": "v${version}",
+  "plugins": [
+    [
+      "@semantic-release/commit-analyzer",
+      {
+        "preset": "conventionalcommits",
+        "releaseRules": [
+          {
+            "breaking": true,
+            "release": "major"
+          },
+          {
+            "type": "feat",
+            "release": "minor"
+          },
+          {
+            "type": "fix",
+            "release": "patch"
+          },
+          {
+            "type": "perf",
+            "release": "patch"
+          },
+          {
+            "type": "refactor",
+            "release": "patch"
+          },
+          {
+            "type": "revert",
+            "release": "patch"
+          }
+        ]
+      }
+    ],
+    [
+      "@semantic-release/release-notes-generator",
+      {
+        "preset": "conventionalcommits",
+        "presetConfig": {
+          "types": [
+            {
+              "type": "feat",
+              "section": "Nuevas funciones"
+            },
+            {
+              "type": "fix",
+              "section": "Correcciones"
+            },
+            {
+              "type": "perf",
+              "section": "Rendimiento"
+            },
+            {
+              "type": "refactor",
+              "section": "Refactorización"
+            },
+            {
+              "type": "revert",
+              "section": "Reversiones"
+            },
+            {
+              "type": "docs",
+              "section": "Documentación",
+              "hidden": false
+            },
+            {
+              "type": "test",
+              "section": "Pruebas",
+              "hidden": false
+            },
+            {
+              "type": "ci",
+              "section": "CI",
+              "hidden": false
+            },
+            {
+              "type": "build",
+              "section": "Build",
+              "hidden": false
+            },
+            {
+              "type": "chore",
+              "hidden": true
+            },
+            {
+              "type": "style",
+              "hidden": true
+            }
+          ]
+        }
+      }
+    ],
+    [
+      "@semantic-release/exec",
+      {
+        "prepareCmd": "bash scripts/package.sh ${nextRelease.version}"
+      }
+    ],
+    [
+      "@semantic-release/github",
+      {
+        "assets": [
+          {
+            "path": "dist/*.tar.gz",
+            "label": "Simulador (modelos, plataformas y scripts)"
+          }
+        ],
+        "releasedLabels": false
+      }
+    ]
+  ]
+}
