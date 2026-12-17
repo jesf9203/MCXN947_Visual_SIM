@@ -1,10 +1,11 @@
 <#
 .SYNOPSIS
-  Corre los tests del simulador (Robot Framework) contra el firmware de referencia.
+  Corre los tests del simulador (Robot Framework) y del panel web contra el firmware de referencia.
 
 .EXAMPLE
   .\scripts\run_tests.ps1               # todas las suites de tests/
   .\scripts\run_tests.ps1 app           # solo tests/app.robot
+  .\scripts\run_tests.ps1 panel         # solo el panel (tests/test_panel.py)
   .\scripts\run_tests.ps1 -ElfDir D:\otro\build\debug
 
 .NOTES
@@ -41,9 +42,13 @@ foreach ($elf in 'frdm_mcxn947_baremetal.elf', 'periph_demo.elf') {
 }
 $env:SIM_ELF_DIR = (Resolve-Path $ElfDir).Path
 
+$runPanel = (-not $Suites) -or ($Suites -contains 'panel')
+$robot = @($Suites | Where-Object { $_ -and $_ -ne 'panel' })
+$runRobot = (-not $Suites) -or $robot
+
 # Rutas relativas al repo: run_tests.py de Renode corta las rutas en ':' (D:\...).
 if ($Suites) {
-    $files = @($Suites | ForEach-Object { "tests\$_.robot" })
+    $files = @($robot | ForEach-Object { "tests\$_.robot" })
 } else {
     $files = @(Get-ChildItem (Join-Path $repo 'tests\*.robot') | ForEach-Object { "tests\$($_.Name)" })
 }
@@ -57,10 +62,19 @@ $env:PYTHONIOENCODING = 'utf-8'
 
 Push-Location $repo
 try {
-    & $runner @files -r $results
-    $code = $LASTEXITCODE
+    $code = 0
+    if ($runRobot) {
+        & $runner @files -r $results
+        $code = $LASTEXITCODE
+        Write-Host "Reporte: $(Join-Path $repo "$results\report.html")"
+    }
+    if ($runPanel) {
+        $env:RENODE_DIR = (Resolve-Path $renodeDir).Path
+        # Via cmd: en PowerShell 5.1, lo que unittest escribe en stderr parece un error.
+        cmd /c "python tests\test_panel.py 2>&1"
+        if ($LASTEXITCODE -ne 0) { $code = $LASTEXITCODE }
+    }
 } finally {
     Pop-Location
 }
-Write-Host "Reporte: $(Join-Path $repo "$results\report.html")"
 exit $code

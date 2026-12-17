@@ -89,6 +89,13 @@ jobs:
           cd build/renode-results
           "$RUNNER_TEMP/renode/renode-test" "$GITHUB_WORKSPACE"/tests/*.robot
 
+      - name: Run panel tests
+        if: success() || failure()
+        env:
+          SIM_ELF_DIR: ${{ github.workspace }}/build/firmware/build/debug
+          RENODE_DIR: ${{ runner.temp }}/renode
+        run: python tests/test_panel.py
+
       - name: Test summary
         if: always()
         run: |

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FRDM-MCXN947 simulada</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header>
+  <h1>FRDM-MCXN947</h1>
+  <span id="elf" class="mono"></span>
+  <span id="status" role="status">Conectando…</span>
+</header>
+
+<p id="fault" role="alert" hidden></p>
+
+<main>
+  <section class="board" aria-label="Placa">
+    <span class="usb" aria-hidden="true"></span>
+    <span class="header-pins top" aria-hidden="true"></span>
+    <span class="header-pins bottom" aria-hidden="true"></span>
+    <span class="mcu" aria-hidden="true">MCXN947</span>
+
+    <div class="part led-part">
+      <span id="led" class="led"></span>
+      <span class="silk">RGB</span>
+      <span id="led-text" class="state">apagado</span>
+    </div>
+
+    <div class="part pad-part">
+      <button id="touch" class="pad" type="button" aria-pressed="false" aria-label="Touch pad"></button>
+      <span class="silk">TOUCH</span>
+    </div>
+
+    <div class="part keys">
+      <div><button id="reset" class="key" type="button" aria-label="Reset"></button><span class="silk">RESET</span></div>
+      <div><button id="sw2" class="key" type="button" aria-pressed="false" aria-label="SW2"></button><span class="silk">SW2</span></div>
+      <div><button id="sw3" class="key" type="button" aria-pressed="false" aria-label="SW3"></button><span class="silk">SW3</span></div>
+    </div>
+  </section>
+
+  <section class="side">
+    <div class="adc">
+      <label for="adc">ADC0_A2 <small>P4_23, J8 pin 28</small></label>
+      <output id="adc-value" for="adc" class="mono">0.00 V</output>
+      <input id="adc" type="range" min="0" max="3.3" step="0.01" value="0">
+    </div>
+
+    <div class="console">
+      <div class="console-head">
+        <h2>Consola <small>LPUART4, 115200 8N1</small></h2>
+        <button id="clear" type="button">Limpiar</button>
+      </div>
+      <pre id="log" class="mono" tabindex="0" role="log" aria-label="Salida de la consola"></pre>
+      <form id="send">
+        <input id="line" class="mono" autocomplete="off" spellcheck="false" maxlength="256"
+               aria-label="Línea para enviar" placeholder="Escribe una línea y pulsa Enter">
+        <button type="submit">Enviar</button>
+      </form>
+    </div>
+  </section>
+</main>
+<script src="panel.js"></script>
+</body>
+</html>
