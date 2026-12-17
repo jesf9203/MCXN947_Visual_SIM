@@ -10,8 +10,9 @@ NAME="mcxn947-visual-sim-v${VERSION}"
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 rm -rf dist
 mkdir -p "dist/${NAME}"
-cp -r renode README.md "dist/${NAME}/"
+cp -r renode panel README.md "dist/${NAME}/"
 echo "$VERSION" > "dist/${NAME}/VERSION"
+find dist -name __pycache__ -prune -exec rm -rf {} +
 tar -czf "dist/${NAME}.tar.gz" -C dist "$NAME"
 rm -rf "dist/${NAME:?}"
 ls -l dist

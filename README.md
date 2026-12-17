@@ -5,8 +5,7 @@ Simulador de la tarjeta **FRDM-MCXN947** sobre [Renode](https://renode.io). Corr
 con tests automáticos (Robot Framework). No depende de un firmware en particular:
 cada proyecto le pasa su `.elf`.
 
-**Estado:** modelos, scripts y tests. El panel web para ver y manejar la placa
-(LEDs, botones, touch, ADC y consola) es el siguiente paso y aún no existe.
+Incluye un **panel web** con la placa dibujada para verla y manejarla en vivo.
 
 ```
 renode/
@@ -17,7 +16,8 @@ renode/
   platforms/frdm_mcxn947.repl  la placa: LED RGB, SW2, SW3
   peripherals/*.cs             modelos propios de periféricos de la MCXN947
   robot/frdm_mcxn947.resource  palabras clave de Robot para los tests
-tests/*.robot                  tests de los modelos, con el firmware de referencia
+panel/                         panel web (panel.py y la página en web/)
+tests/                         tests de los modelos (.robot) y del panel, con el firmware de referencia
 scripts/                       run_tests.ps1 (Windows) y package.sh (releases)
 ```
 
@@ -103,7 +103,34 @@ Probado con Renode 1.17.1 portable en Windows 11:
 
 Si los pones en otro sitio, define `RENODE_DIR` y `RENODE_VENV`.
 
-## Uso
+## Panel web
+
+```powershell
+python panel/panel.py ruta/al/firmware.elf
+```
+
+Arranca Renode, abre `http://localhost:8947` en el navegador y se cierra con Ctrl+C.
+Usa solo la biblioteca estándar de Python (3.9 o posterior); no necesita el venv. En
+VS Code: tareas *Panel: aplicación* y *Panel: periph_demo*.
+
+| En la página | En la placa |
+|---|---|
+| LED RGB | P0_10 (rojo), P0_27 (verde), P1_2 (azul) |
+| SW2, SW3 | Presionados mientras se mantienen, con el ratón o con espacio/Enter |
+| TOUCH | Touch pad, TSI0 canal 3 |
+| Deslizador ADC0_A2 | Tensión en el canal 2 del ADC0, de 0 a 3.3 V |
+| Consola | LPUART4 (la VCOM del MCU-Link) |
+| RESET | Reinicia el MCU; el ADC conserva su tensión |
+
+También avisa si el firmware accede a un periférico sin reloj o en reset.
+
+- El estado de los LEDs se consulta unas 50 veces por segundo: un pulso más corto que
+  20 ms puede no verse. Para comprobar tiempos, usa los tests de Robot.
+- El dibujo es esquemático: no respeta las posiciones reales de los componentes.
+- Solo acepta conexiones de este equipo. Con `--port` se pueden abrir varios a la vez.
+- Busca Renode en `--renode`, en `RENODE_DIR` o en `tools/renode` junto al repo.
+
+## Uso sin panel
 
 Simular cualquier `.elf` de la FRDM-MCXN947, desde la raíz de este repo:
 
@@ -139,6 +166,7 @@ firmware de referencia. Clónalo junto a este repo, compílalo
 ```powershell
 .\scripts\run_tests.ps1               # todas las suites
 .\scripts\run_tests.ps1 periph_demo   # solo una
+.\scripts\run_tests.ps1 panel         # solo el panel web
 ```
 
 Reporte en `build\renode-results\report.html`. El CI compila la versión fijada en

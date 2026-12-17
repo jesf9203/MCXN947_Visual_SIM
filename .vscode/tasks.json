@@ -9,6 +9,24 @@
       "problemMatcher": []
     },
     {
+      "label": "Panel: aplicación",
+      "type": "process",
+      "command": "${workspaceFolder}/../tools/renode-venv/Scripts/python.exe",
+      "args": ["panel/panel.py", "../frdm_mcxn947_baremetal/build/debug/frdm_mcxn947_baremetal.elf"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Panel: periph_demo",
+      "type": "process",
+      "command": "${workspaceFolder}/../tools/renode-venv/Scripts/python.exe",
+      "args": ["panel/panel.py", "../frdm_mcxn947_baremetal/build/debug/periph_demo.elf"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
       "label": "Simular periph_demo",
       "type": "process",
       "command": "${workspaceFolder}/../tools/renode/renode.exe",
